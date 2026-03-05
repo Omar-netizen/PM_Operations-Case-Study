@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>UPI SplitPay — Product Operations Case Study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #13161e;
+    --surface2: #1a1e2a;
+    --border: #252936;
+    --accent: #4f8ef7;
+    --accent2: #f7a24f;
+    --accent3: #4ff7a2;
+    --text: #e8eaf0;
+    --muted: #7880a0;
+    --tag-bg: #1e2235;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 400;
+    line-height: 1.7;
+    overflow-x: hidden;
+  }
+
+  /* ── NOISE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  /* ── HERO ── */
+  .hero {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center; /* centers horizontally */
+  text-align: center; /* centers text */
+  padding: 80px 48px 60px;
+  overflow: hidden;
+}
+
+  .hero-glow {
+    position: absolute;
+    width: 700px; height: 700px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(79,142,247,0.12) 0%, transparent 70%);
+    top: -200px; right: -200px;
+    pointer-events: none;
+  }
+
+  .hero-glow2 {
+    position: absolute;
+    width: 400px; height: 400px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(247,162,79,0.08) 0%, transparent 70%);
+    bottom: 0; left: 100px;
+    pointer-events: none;
+  }
+
+  .tag-row {
+    display: flex; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 28px;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    border-radius: 4px;
+    background: var(--tag-bg);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .tag.accent { color: var(--accent); border-color: rgba(79,142,247,0.3); background: rgba(79,142,247,0.08); }
+  .tag.accent2 { color: var(--accent2); border-color: rgba(247,162,79,0.3); background: rgba(247,162,79,0.08); }
+
+  .hero h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2.4rem, 5vw, 4.2rem);
+    font-weight: 900;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    margin-bottom: 20px;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+
+  .hero h1 span { color: var(--accent); }
+
+  .hero-sub {
+    font-size: 1.05rem;
+    color: var(--muted);
+    max-width: 580px;
+    margin-bottom: 40px;
+    animation: fadeUp 0.6s 0.2s ease both;
+  }
+
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    max-width: 700px;
+    animation: fadeUp 0.6s 0.3s ease both;
+  }
+
+  .meta-item {
+    background: var(--surface);
+    padding: 16px 20px;
+  }
+  .meta-item .label {
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .meta-item .value {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  /* ── NAV ── */
+.toc {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(13,15,20,0.85);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 48px;
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  overflow-x: auto;
+  max-width: 1100px;
+  margin: 0 auto; /* centers the nav bar */
+}
+  .toc a {
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-decoration: none;
+    padding: 16px 20px;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .toc a:hover { color: var(--accent); border-color: var(--accent); }
+
+  /* ── MAIN LAYOUT ── */
+  main {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 48px 80px;
+  }
+
+  section {
+    padding: 64px 0 0;
+    animation: fadeUp 0.5s ease both;
+  }
+
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 12px;
+  }
+
+  h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.6rem, 3vw, 2.2rem);
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 24px;
+    letter-spacing: -0.01em;
+  }
+
+  h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 28px 0 12px;
+    color: var(--text);
+  }
+
+  p { color: #b0b8d0; margin-bottom: 16px; font-size: 0.95rem; }
+
+  /* ── DIVIDER ── */
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, var(--accent) 0%, transparent 60%);
+    margin: 8px 0 32px;
+    opacity: 0.4;
+  }
+
+  /* ── STAT CARDS ── */
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 16px;
+    margin: 28px 0;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .stat-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+  }
+  .stat-card .num {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    font-weight: 900;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .stat-card .num.orange { color: var(--accent2); }
+  .stat-card .num.green { color: var(--accent3); }
+  .stat-card p { font-size: 0.82rem; color: var(--muted); margin: 0; }
+
+  /* ── CALLOUT ── */
+  .callout {
+    background: var(--surface);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 10px 10px 0;
+    padding: 18px 22px;
+    margin: 24px 0;
+    font-size: 0.9rem;
+    color: #c0c8e0;
+    font-style: italic;
+  }
+
+  /* ── TABLE ── */
+  .table-wrap { overflow-x: auto; margin: 20px 0; border-radius: 10px; border: 1px solid var(--border); }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+
+  thead th {
+    background: var(--surface2);
+    padding: 12px 16px;
+    text-align: left;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  tbody tr { border-top: 1px solid var(--border); }
+  tbody tr:hover { background: var(--surface); }
+  tbody td { padding: 12px 16px; color: #b0b8d0; vertical-align: top; }
+  tbody td:first-child { color: var(--text); font-weight: 500; }
+
+  /* ── PRIORITY BADGES ── */
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .badge.p0 { background: rgba(247,79,79,0.15); color: #f74f4f; border: 1px solid rgba(247,79,79,0.3); }
+  .badge.p1 { background: rgba(247,162,79,0.15); color: var(--accent2); border: 1px solid rgba(247,162,79,0.3); }
+  .badge.p2 { background: rgba(79,142,247,0.12); color: var(--accent); border: 1px solid rgba(79,142,247,0.25); }
+  .badge.p3 { background: rgba(79,247,162,0.1); color: var(--accent3); border: 1px solid rgba(79,247,162,0.2); }
+  .badge.done { background: rgba(79,247,162,0.1); color: var(--accent3); border: 1px solid rgba(79,247,162,0.2); }
+  .badge.progress { background: rgba(79,142,247,0.12); color: var(--accent); border: 1px solid rgba(79,142,247,0.25); }
+  .badge.todo { background: var(--tag-bg); color: var(--muted); border: 1px solid var(--border); }
+  .badge.blocked { background: rgba(247,79,79,0.1); color: #f74f4f; border: 1px solid rgba(247,79,79,0.25); }
+
+  /* ── SPRINT BOARD ── */
+  .sprint-board {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin: 24px 0;
+  }
+
+  .sprint-col {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .sprint-col-header {
+    padding: 12px 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sprint-col-header .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+  }
+  .dot-todo { background: var(--muted); }
+  .dot-progress { background: var(--accent); }
+  .dot-review { background: var(--accent2); }
+  .dot-done { background: var(--accent3); }
+
+  .sprint-tickets { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+
+  .ticket {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    transition: border-color 0.2s, transform 0.15s;
+    cursor: default;
+  }
+  .ticket:hover { border-color: rgba(79,142,247,0.4); transform: translateX(2px); }
+  .ticket-id {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  .ticket-title { font-size: 12px; font-weight: 500; color: var(--text); margin-bottom: 8px; line-height: 1.4; }
+  .ticket-meta { display: flex; justify-content: space-between; align-items: center; }
+  .ticket-pts {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--accent2);
+  }
+
+  /* ── RACI ── */
+  .raci-key {
+    display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px;
+  }
+  .raci-key-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .raci-chip {
+    width: 26px; height: 26px;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .r-chip { background: rgba(247,79,79,0.15); color: #f74f4f; }
+  .a-chip { background: rgba(247,162,79,0.15); color: var(--accent2); }
+  .c-chip { background: rgba(79,142,247,0.12); color: var(--accent); }
+  .i-chip { background: var(--tag-bg); color: var(--muted); }
+
+  /* ── USER STORIES ── */
+  .story-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+    margin-bottom: 12px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .story-card:hover { border-color: rgba(79,142,247,0.35); }
+  .story-card::after {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--accent);
+  }
+  .story-card.orange::after { background: var(--accent2); }
+  .story-card.green::after { background: var(--accent3); }
+  .story-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .story-text { font-size: 0.9rem; color: var(--text); margin-bottom: 10px; }
+  .story-criteria { font-size: 0.83rem; color: var(--muted); }
+  .story-criteria li { margin-left: 16px; margin-bottom: 3px; }
+
+  /* ── METRICS ── */
+  .metric-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin: 24px 0;
+  }
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .metric-card .metric-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .metric-card .metric-baseline { font-size: 1.5rem; font-weight: 700; color: var(--text); line-height: 1; }
+  .metric-card .metric-arrow { font-size: 12px; color: var(--muted); margin: 4px 0; }
+  .metric-card .metric-target { font-size: 1.1rem; font-weight: 700; color: var(--accent3); }
+
+  /* ── FOOTER ── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 40px 48px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (max-width: 640px) {
+    .hero, main, .toc, footer { padding-left: 20px; padding-right: 20px; }
+    .sprint-board { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-glow"></div>
+  <div class="hero-glow2"></div>
+
+  <div class="tag-row">
+    <span class="tag accent">Product Operations</span>
+    <span class="tag accent2">PRD · Sprint Backlog · RACI</span>
+    <span class="tag">Fintech · UPI</span>
+    <span class="tag">2026</span>
+  </div>
+
+  <h1>UPI <span>SplitPay</span><br>Feature — PRD &amp;<br>Sprint Execution</h1>
+  <p class="hero-sub">A complete product operations artifact for adding a native bill-splitting flow to a UPI payment app — including PRD, user stories, sprint backlog, RACI matrix, and success metrics.</p>
+
+  <div class="meta-grid">
+    <div class="meta-item"><div class="label">Document Type</div><div class="value">PRD + Sprint Plan</div></div>
+    <div class="meta-item"><div class="label">Sprint Duration</div><div class="value">2 Weeks</div></div>
+    <div class="meta-item"><div class="label">Teams Involved</div><div class="value">5 Cross-functional</div></div>
+    <div class="meta-item"><div class="label">Story Points</div><div class="value">47 pts total</div></div>
+  </div>
+</div>
+
+<!-- STICKY NAV -->
+<nav class="toc">
+  <a href="#overview">Overview</a>
+  <a href="#problem">Problem</a>
+  <a href="#prd">PRD</a>
+  <a href="#stories">User Stories</a>
+  <a href="#sprint">Sprint Backlog</a>
+  <a href="#raci">RACI</a>
+  <a href="#metrics">Metrics</a>
+</nav>
+
+<main>
+
+  <!-- OVERVIEW -->
+  <section id="overview">
+    <div class="section-label">01 — Overview</div>
+    <h2>What is UPI SplitPay?</h2>
+    <div class="divider"></div>
+    <p>UPI is India's most-used payment rail with over <strong style="color:var(--text)">14 billion monthly transactions</strong>, yet no major UPI app offers a native bill-splitting flow. Users currently split bills by manually calculating amounts and sending separate UPI requests — a broken, multi-step process that causes payment friction in group settings like restaurants, trips, and shared housing.</p>
+    <p>UPI SplitPay is a proposed native feature that lets a user split a bill among contacts, send individual UPI collection requests, and track who has paid — all within the existing payment app.</p>
+
+    <div class="stat-row">
+      <div class="stat-card">
+        <div class="num">14B</div>
+        <p>UPI transactions/month in India (2025)</p>
+      </div>
+      <div class="stat-card">
+        <div class="num orange">68%</div>
+        <p>Users split bills monthly in group settings</p>
+      </div>
+      <div class="stat-card">
+        <div class="num green">4.3x</div>
+        <p>More likely to re-open app with pending split</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- PROBLEM -->
+  <section id="problem">
+    <div class="section-label">02 — Problem Statement</div>
+    <h2>Why the current flow fails</h2>
+    <div class="divider"></div>
+    <p>Today's bill-splitting experience on UPI apps requires users to exit the app, use a calculator or Splitwise, return and manually send individual requests. This creates multiple drop-off points and zero visibility into payment status.</p>
+
+    <div class="callout">"We went to dinner with 6 people and I ended up opening WhatsApp, Google Pay, and a calculator simultaneously. By the end I just paid for everyone because it was easier." — Target User Interview, Age 23, Delhi</div>
+
+    <h3>Pain Points Identified</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Pain Point</th><th>User Impact</th><th>Frequency</th><th>Priority</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Manual amount calculation</td><td>Error-prone, awkward social moment</td><td>Every group payment</td><td><span class="badge p0">Critical</span></td></tr>
+          <tr><td>No payment tracking</td><td>Awkward follow-ups with friends</td><td>Every group payment</td><td><span class="badge p0">Critical</span></td></tr>
+          <tr><td>App-switching friction</td><td>Users abandon the split entirely</td><td>High</td><td><span class="badge p1">High</span></td></tr>
+          <tr><td>No split history</td><td>Disputes over who paid what</td><td>Medium</td><td><span class="badge p2">Medium</span></td></tr>
+          <tr><td>Equal-only splitting</td><td>Can't handle unequal shares</td><td>Medium</td><td><span class="badge p2">Medium</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- PRD -->
+  <section id="prd">
+    <div class="section-label">03 — Product Requirements Document</div>
+    <h2>PRD: UPI SplitPay</h2>
+    <div class="divider"></div>
+
+    <h3>Objective</h3>
+    <p>Build a native bill-splitting feature inside the UPI payment app that allows users to split any amount among contacts, send collection requests in one tap, and track real-time payment status — reducing group payment friction to under 30 seconds.</p>
+
+    <h3>Scope (In vs Out)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>In Scope (v1.0)</th><th>Out of Scope (v2.0+)</th></tr></thead>
+        <tbody>
+          <tr><td>Equal & custom split among UPI contacts</td><td>Non-UPI users (SMS/link payment)</td></tr>
+          <tr><td>Bulk collection request sending</td><td>Multi-currency splits</td></tr>
+          <tr><td>Real-time paid/pending status tracker</td><td>Recurring splits (subscriptions)</td></tr>
+          <tr><td>Split history (last 30 days)</td><td>Integration with restaurant PoS</td></tr>
+          <tr><td>Push notification on payment received</td><td>AI-powered receipt scanning</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Functional Requirements</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Requirement</th><th>Priority</th><th>Owner</th></tr></thead>
+        <tbody>
+          <tr><td>FR-01</td><td>User can initiate a split from the home screen or after a payment</td><td><span class="badge p0">P0</span></td><td>Mobile</td></tr>
+          <tr><td>FR-02</td><td>User selects contacts from phonebook or UPI ID; min 1, max 19 people</td><td><span class="badge p0">P0</span></td><td>Mobile</td></tr>
+          <tr><td>FR-03</td><td>System auto-calculates equal split; user can override individual amounts</td><td><span class="badge p0">P0</span></td><td>Mobile</td></tr>
+          <tr><td>FR-04</td><td>Single CTA sends UPI collection requests to all selected contacts simultaneously</td><td><span class="badge p0">P0</span></td><td>Backend</td></tr>
+          <tr><td>FR-05</td><td>Real-time dashboard shows Paid / Pending / Declined status per person</td><td><span class="badge p0">P0</span></td><td>Backend + Mobile</td></tr>
+          <tr><td>FR-06</td><td>Push notification triggered when any member pays</td><td><span class="badge p1">P1</span></td><td>Backend</td></tr>
+          <tr><td>FR-07</td><td>User can send a reminder to pending members (max 1/day)</td><td><span class="badge p1">P1</span></td><td>Mobile</td></tr>
+          <tr><td>FR-08</td><td>Split history accessible from profile for 30 days</td><td><span class="badge p2">P2</span></td><td>Backend + Mobile</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Non-Functional Requirements</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Requirement</th><th>Target</th></tr></thead>
+        <tbody>
+          <tr><td>Bulk request API response time</td><td>&lt; 1.5 seconds for up to 19 requests</td></tr>
+          <tr><td>Status refresh latency</td><td>Real-time via WebSocket; max 3s delay</td></tr>
+          <tr><td>Uptime SLA</td><td>99.9% (same as core UPI payment flow)</td></tr>
+          <tr><td>Data retention</td><td>Split history stored for 90 days; purged per RBI data guidelines</td></tr>
+          <tr><td>Accessibility</td><td>WCAG 2.1 AA compliant; screen reader support</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Assumptions & Dependencies</h3>
+    <p style="color:var(--muted); font-size:0.88rem;">• All split members must have an active UPI ID linked to any bank account.<br>• Existing UPI collection request API is reused; no new NPCI approval required for v1.<br>• Backend team can support WebSocket connections at existing infrastructure cost.<br>• UI/UX wireframes to be delivered by end of Sprint 1, Day 3.</p>
+  </section>
+
+  <!-- USER STORIES -->
+  <section id="stories">
+    <div class="section-label">04 — User Stories</div>
+    <h2>Stories &amp; Acceptance Criteria</h2>
+    <div class="divider"></div>
+
+    <div class="story-card">
+      <div class="story-label">US-01 · P0 · 8 pts — Initiate Split</div>
+      <div class="story-text">As a <strong>user who just paid a bill</strong>, I want to split the amount with friends immediately after payment so that I don't have to switch apps or calculate manually.</div>
+      <div class="story-criteria">Acceptance Criteria:
+        <ul>
+          <li>"Split this payment" CTA appears on payment success screen</li>
+          <li>Split can also be initiated from home screen → "New Split"</li>
+          <li>Total amount pre-filled from the last transaction; editable</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="story-card orange">
+      <div class="story-label">US-02 · P0 · 13 pts — Select Contacts & Split</div>
+      <div class="story-text">As a <strong>user splitting a bill</strong>, I want to choose who I'm splitting with and set the amounts so that each person pays their correct share.</div>
+      <div class="story-criteria">Acceptance Criteria:
+        <ul>
+          <li>Contact picker shows UPI-linked contacts first, sorted by recent</li>
+          <li>Default mode is equal split; toggling "Custom" unlocks per-person amount fields</li>
+          <li>Live running total shows remaining unassigned amount; must reach ₹0 to proceed</li>
+          <li>Max 19 participants enforced with clear error message</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="story-card">
+      <div class="story-label">US-03 · P0 · 8 pts — Send Requests</div>
+      <div class="story-text">As a <strong>bill payer</strong>, I want to send collection requests to all split members in one tap so that I don't have to manually request each person.</div>
+      <div class="story-criteria">Acceptance Criteria:
+        <ul>
+          <li>Single "Send Requests" button triggers simultaneous UPI collection requests</li>
+          <li>Success confirmation shows how many requests were sent successfully</li>
+          <li>Failed requests (invalid UPI ID) shown individually with retry option</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="story-card green">
+      <div class="story-label">US-04 · P0 · 8 pts — Track Status</div>
+      <div class="story-text">As a <strong>user who initiated a split</strong>, I want to see who has paid and who hasn't so that I can follow up without awkward conversations.</div>
+      <div class="story-criteria">Acceptance Criteria:
+        <ul>
+          <li>Split dashboard shows each member with Paid ✓ / Pending ⏳ / Declined ✗ status</li>
+          <li>Status updates in real-time without manual refresh</li>
+          <li>Total collected vs total expected shown with a progress bar</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="story-card orange">
+      <div class="story-label">US-05 · P1 · 5 pts — Send Reminder</div>
+      <div class="story-text">As a <strong>user with pending collections</strong>, I want to nudge friends who haven't paid so that I don't have to message them separately.</div>
+      <div class="story-criteria">Acceptance Criteria:
+        <ul>
+          <li>"Remind" button appears next to each pending member after 2 hours</li>
+          <li>Reminder sends an in-app notification + UPI app push notification to recipient</li>
+          <li>Rate limited: max 1 reminder per person per day; button disabled after use</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SPRINT BACKLOG -->
+  <section id="sprint">
+    <div class="section-label">05 — Sprint Backlog</div>
+    <h2>2-Week Sprint Plan</h2>
+    <div class="divider"></div>
+    <p>Total velocity: <strong style="color:var(--text)">47 story points</strong> across 2 sprints. Sprint 1 focuses on core flow (P0 stories); Sprint 2 covers tracking, notifications, and polish.</p>
+
+    <div class="sprint-board">
+      <div class="sprint-col">
+        <div class="sprint-col-header"><span class="dot dot-todo"></span> To Do</div>
+        <div class="sprint-tickets">
+          <div class="ticket">
+            <div class="ticket-id">SP-08</div>
+            <div class="ticket-title">Split history screen — last 30 days</div>
+            <div class="ticket-meta"><span class="badge p2">P2</span><span class="ticket-pts">5 pts</span></div>
+          </div>
+          <div class="ticket">
+            <div class="ticket-id">SP-09</div>
+            <div class="ticket-title">Deep-link from notification to split screen</div>
+            <div class="ticket-meta"><span class="badge p1">P1</span><span class="ticket-pts">3 pts</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sprint-col">
+        <div class="sprint-col-header"><span class="dot dot-progress"></span> In Progress</div>
+        <div class="sprint-tickets">
+          <div class="ticket">
+            <div class="ticket-id">SP-05</div>
+            <div class="ticket-title">Real-time status dashboard (WebSocket)</div>
+            <div class="ticket-meta"><span class="badge p0">P0</span><span class="ticket-pts">8 pts</span></div>
+          </div>
+          <div class="ticket">
+            <div class="ticket-id">SP-06</div>
+            <div class="ticket-title">Push notification on payment received</div>
+            <div class="ticket-meta"><span class="badge p1">P1</span><span class="ticket-pts">5 pts</span></div>
+          </div>
+          <div class="ticket">
+            <div class="ticket-id">SP-07</div>
+            <div class="ticket-title">Reminder rate-limiting backend logic</div>
+            <div class="ticket-meta"><span class="badge p1">P1</span><span class="ticket-pts">3 pts</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sprint-col">
+        <div class="sprint-col-header"><span class="dot dot-review"></span> In Review</div>
+        <div class="sprint-tickets">
+          <div class="ticket">
+            <div class="ticket-id">SP-03</div>
+            <div class="ticket-title">Bulk UPI collection request API integration</div>
+            <div class="ticket-meta"><span class="badge p0">P0</span><span class="ticket-pts">8 pts</span></div>
+          </div>
+          <div class="ticket">
+            <div class="ticket-id">SP-04</div>
+            <div class="ticket-title">Custom split amount validation & running total UI</div>
+            <div class="ticket-meta"><span class="badge p0">P0</span><span class="ticket-pts">5 pts</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sprint-col">
+        <div class="sprint-col-header"><span class="dot dot-done"></span> Done</div>
+        <div class="sprint-tickets">
+          <div class="ticket">
+            <div class="ticket-id">SP-01</div>
+            <div class="ticket-title">Wireframes & UI spec sign-off (all screens)</div>
+            <div class="ticket-meta"><span class="badge done">Done</span><span class="ticket-pts">3 pts</span></div>
+          </div>
+          <div class="ticket">
+            <div class="ticket-id">SP-02</div>
+            <div class="ticket-title">Contact picker — UPI-linked contacts, recent sort</div>
+            <div class="ticket-meta"><span class="badge done">Done</span><span class="ticket-pts">5 pts</span></div>
+          </div>
+          <div class="ticket">
+            <div class="ticket-id">SP-00</div>
+            <div class="ticket-title">PRD finalized & stakeholder sign-off</div>
+            <div class="ticket-meta"><span class="badge done">Done</span><span class="ticket-pts">2 pts</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h3>Backlog (Post v1.0)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Feature</th><th>Priority</th><th>Est. Points</th></tr></thead>
+        <tbody>
+          <tr><td>BP-01</td><td>Receipt photo scan via camera — auto-populate total</td><td><span class="badge p2">P2</span></td><td>13</td></tr>
+          <tr><td>BP-02</td><td>Non-UPI user support via payment link (SMS/WhatsApp)</td><td><span class="badge p2">P2</span></td><td>8</td></tr>
+          <tr><td>BP-03</td><td>Recurring split (shared rent, subscriptions)</td><td><span class="badge p3">P3</span></td><td>13</td></tr>
+          <tr><td>BP-04</td><td>Group wallet — pre-fund a shared pool</td><td><span class="badge p3">P3</span></td><td>21</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- RACI -->
+  <section id="raci">
+    <div class="section-label">06 — Cross-functional Coordination</div>
+    <h2>RACI Matrix</h2>
+    <div class="divider"></div>
+    <p>Defines responsibility across 5 teams for each major activity in the feature delivery lifecycle.</p>
+
+    <div class="raci-key">
+      <div class="raci-key-item"><span class="raci-chip r-chip">R</span> Responsible — does the work</div>
+      <div class="raci-key-item"><span class="raci-chip a-chip">A</span> Accountable — owns the outcome</div>
+      <div class="raci-key-item"><span class="raci-chip c-chip">C</span> Consulted — provides input</div>
+      <div class="raci-key-item"><span class="raci-chip i-chip">I</span> Informed — kept in the loop</div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Activity</th>
+            <th>Product (PM)</th>
+            <th>UI/UX</th>
+            <th>Backend</th>
+            <th>Mobile</th>
+            <th>QA</th>
+            <th>Marketing</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>PRD writing & sign-off</td>
+            <td><span class="raci-chip a-chip">A</span></td>
+            <td><span class="raci-chip c-chip">C</span></td>
+            <td><span class="raci-chip c-chip">C</span></td>
+            <td><span class="raci-chip c-chip">C</span></td>
+            <td><span class="raci-chip i-chip">I</span></td>
+            <td><span class="raci-chip i-chip">I</span></td>
+          </tr>
+          <tr>
+            <td>Wireframes & UI design</td>
+            <td><span class="raci-chip c-chip">C</span></td>
+            <td><span class="raci-chip a-chip">A</span></td>
+            <td><span class="raci-chip i-chip">I</span></td>
+            <td><span class="raci-chip c-chip">C</span></td>
+            <td><span class="raci-chip i-chip">I</span></td>
+            <td><span class="raci-chip i-chip">I</span></td>
+          </tr>
+          <tr>
+            <td>API development (bulk UPI requests)</td>
+            <td><span class="raci-chip i-chip">I</span></td>
+            <td><span class="raci-chip i-chip">I</span></td>
+            <td><span class="raci-chip a-chip">A</span></td>
+            <td><span class="raci-chip c-chip">C</span></td>
+            <td><span class="raci-chip i-chip">I</span></td>
+            <td><span class="raci-chip i-chip">I</span></td>
+          </tr>
+          <tr>
+            <td>Mobile app implementation</td>
+            <td><span class="raci-chip i-chip">I</span></td>
+            <td><span class="raci-chip c-chip">C</span></td>
+            <td><span class="raci-chip c-chip">C</span></td>
+            <td><span class="raci-chip a-chip">A</span></td>
+            <td><span class="raci-chip i-chip">I</span></td>
+            <td><span class="raci-chip i-chip">I</span></td>
+          </tr>
+          <tr>
+            <td>QA & test case execution</td>
+            <td><span class="raci-chip c-chip">C</span></td>
+            <td><span class="raci-chip i-chip">I</span></td>
+            <td><span class="raci-chip r-chip">R</span></td>
+            <td><span class="raci-chip r-chip">R</span></td>
+            <td><span class="raci-chip a-chip">A</span></td>
+            <td><span class="raci-chip i-chip">I</span></td>
+          </tr>
+          <tr>
+            <td>Go-to-market & launch comms</td>
+            <td><span class="raci-chip c-chip">C</span></td>
+            <td><span class="raci-chip r-chip">R</span></td>
+            <td><span class="raci-chip i-chip">I</span></td>
+            <td><span class="raci-chip i-chip">I</span></td>
+            <td><span class="raci-chip i-chip">I</span></td>
+            <td><span class="raci-chip a-chip">A</span></td>
+          </tr>
+          <tr>
+            <td>Post-launch metrics review</td>
+            <td><span class="raci-chip a-chip">A</span></td>
+            <td><span class="raci-chip i-chip">I</span></td>
+            <td><span class="raci-chip c-chip">C</span></td>
+            <td><span class="raci-chip i-chip">I</span></td>
+            <td><span class="raci-chip c-chip">C</span></td>
+            <td><span class="raci-chip c-chip">C</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- METRICS -->
+  <section id="metrics">
+    <div class="section-label">07 — Success Metrics</div>
+    <h2>How We'll Measure Success</h2>
+    <div class="divider"></div>
+    <p>North Star: reduce average group payment completion time from ~4 minutes to under 30 seconds, measured across the first 30 days post-launch.</p>
+
+    <div class="metric-row">
+      <div class="metric-card">
+        <div class="metric-label">Feature Adoption (D30)</div>
+        <div class="metric-baseline">—</div>
+        <div class="metric-arrow">↑ target</div>
+        <div class="metric-target">15% of MAU</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Split Completion Rate</div>
+        <div class="metric-baseline">~40% (manual)</div>
+        <div class="metric-arrow">↑ target</div>
+        <div class="metric-target">&gt; 72%</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Collection Success Rate</div>
+        <div class="metric-baseline">—</div>
+        <div class="metric-arrow">↑ target</div>
+        <div class="metric-target">&gt; 85%</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">App Session +1 (split flow)</div>
+        <div class="metric-baseline">baseline</div>
+        <div class="metric-arrow">↑ target</div>
+        <div class="metric-target">+25% opens</div>
+      </div>
+    </div>
+
+    <h3>A/B Test Plan</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Test</th><th>Control</th><th>Treatment</th><th>Duration</th><th>Success Criteria</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Split CTA placement</td>
+            <td>Home screen only</td>
+            <td>Post-payment screen + home</td>
+            <td>2 weeks</td>
+            <td>Initiation rate &gt; 8% in treatment</td>
+          </tr>
+          <tr>
+            <td>Reminder timing</td>
+            <td>Reminder after 24hrs</td>
+            <td>Reminder after 2hrs</td>
+            <td>3 weeks</td>
+            <td>Collection rate +10pp in treatment</td>
+          </tr>
+          <tr>
+            <td>Equal vs custom default</td>
+            <td>Equal split default</td>
+            <td>Smart split (based on order history)</td>
+            <td>4 weeks</td>
+            <td>Completion rate &gt; 75%, no revenue impact</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout">Key principle: Any retention or engagement improvement from SplitPay must not increase payment failure rates or degrade core UPI transaction performance. Both metrics monitored jointly throughout rollout.</div>
+  </section>
+
+</main>
+
+<footer>
+  Built by <strong style="color:var(--text)">Md. Omar Khan</strong> · PM Portfolio 2026 ·
+  <a href="mailto:mdomarkhan314@gmail.com">mdomarkhan314@gmail.com</a> ·
+  <a href="https://omar-netizen.github.io/PM_Case-Study/">View eFootball Case Study →</a>
+</footer>
+
+</body>
+</html>
